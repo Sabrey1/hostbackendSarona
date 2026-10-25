@@ -1,6 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 from sqlmodel import Field, SQLModel
+from pydantic import field_validator
 from typing import Optional
 from app.schemas.user.user import UserRead
 from app.schemas.customer.customer import CustomerSimple
@@ -10,7 +11,7 @@ from typing import List
 class SaleCreate(SQLModel):
     user_id: int
     customer_id: int
-    invoice_no: str
+    invoice_no: Optional[str] = None
     sale_date: datetime
     subtotal: Decimal = Field(default=Decimal("0.00"), ge=0)
     tax_amount: Decimal = Field(default=Decimal("0.00"), ge=0)
@@ -25,6 +26,13 @@ class SaleCreate(SQLModel):
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
     deleted_at : Optional[datetime] = None
+
+    @field_validator("invoice_no", mode="before")
+    @classmethod
+    def empty_invoice_to_none(cls, value):
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
 class SaleUpdate(SQLModel):
     user_id: Optional[int] = None
