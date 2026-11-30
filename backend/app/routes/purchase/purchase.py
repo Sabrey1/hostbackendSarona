@@ -1,10 +1,12 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi_cache import FastAPICache
 from fastapi_cache.decorator import cache
 from sqlmodel import Session
 from database import get_session
 from app.schemas.purchase.purchase import PurchaseCreate,PurchaseRead,PurchaseUpdate,PurchaseSimple
 from app.crud.purchase.purchase import  create_purchase, get_all_purchases,get_recent_purchases, get_purchase, update_purchase, delete_purchase
+from app.core.cache import clear_stock_caches
+from app.security import get_current_user
 
 router = APIRouter(prefix="/purchase", tags=["purchase"])
 
@@ -12,9 +14,12 @@ CACHE_NS = "purchase"
 CACHE_TTL = 60  # seconds
 
 @router.post("/", response_model=PurchaseRead)
-async def create_new_purchase(purchase: PurchaseCreate, session: Session = Depends(get_session)):
+async def create_new_purchase(purchase: PurchaseCreate, session: Session = Depends(get_session), user=Depends(get_current_user)):
+    if purchase.user_id != user.id:
+        raise HTTPException(status_code=403, detail="The purchase user does not match the signed-in user.")
     result = create_purchase(session, purchase)
     await FastAPICache.clear(namespace=CACHE_NS)
+    await clear_stock_caches()
     return result
 
 @router.get("/", response_model=list[PurchaseRead])
@@ -36,10 +41,12 @@ async def read_purchase(purchase_id: int, session: Session = Depends(get_session
 async def update_purchase_route(purchase_id: int, purchase: PurchaseUpdate, session: Session = Depends(get_session)):
     result = update_purchase(session, purchase_id, purchase)
     await FastAPICache.clear(namespace=CACHE_NS)
+    await clear_stock_caches()
     return result
 
 @router.delete("/{purchase_id}")
 async def delete_purchase_route(purchase_id: int, session: Session = Depends(get_session)):
     result = delete_purchase(session, purchase_id)
     await FastAPICache.clear(namespace=CACHE_NS)
+    await clear_stock_caches()
     return result

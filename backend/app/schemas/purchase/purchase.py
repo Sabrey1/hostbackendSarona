@@ -12,6 +12,7 @@ from app.schemas.purchase.purchase_item import PurchaseItemCreate
 from decimal import Decimal
 
 class PurchaseCreate(SQLModel):
+    expected_currency_id: Optional[int] = None
     user_id: int
     supplier_id: int
     warehouse_id: int
@@ -77,6 +78,9 @@ class PurchaseRead(SQLModel):
     due_amount: Decimal
     payment_status: str
     status: str
+    currency_id: Optional[int] = None
+    currency_code: Optional[str] = None
+    currency_symbol: Optional[str] = None
     description: Optional[str] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None

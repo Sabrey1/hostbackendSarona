@@ -12,11 +12,14 @@ from app.crud.warehouse.warehouse_stock import (
 )
 from app.models.purchase_requests import PurchaseRequest
 from app.models.system_configuration import SystemConfiguration
+from app.models.user import User
+from app.models.currency import Currency
 from app.crud.purchase.purchase_payment import (
     calculate_purchase_payment,
     get_completed_purchase_payment_total,
 )
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
+from app.models.product import Product
 
 from sqlalchemy import text
 
@@ -38,7 +41,41 @@ def generate_invoice_no(session: Session) -> str:
     return f"P{last_number + 1:03d}"
 
 def create_purchase(session: Session, purchase: PurchaseCreate):
-    purchase_data = purchase.model_dump(exclude={"items"})
+    user = session.get(User, purchase.user_id)
+    config = (
+        session.get(SystemConfiguration, user.system_configuration_id)
+        if user and user.system_configuration_id is not None else None
+    )
+    currency = session.get(Currency, config.default_currency_id) if config else None
+    if currency is None:
+        raise HTTPException(
+            status_code=400,
+            detail="The user's system configuration has no purchase currency.",
+        )
+    if purchase.expected_currency_id is not None:
+        if purchase.expected_currency_id != currency.id:
+            raise HTTPException(409, "Purchase currency changed. Reopen the purchase form.")
+        precision = Decimal("1") if currency.code.upper() == "KHR" else Decimal("0.01")
+        subtotal = Decimal("0")
+        for item in purchase.items:
+            product = session.get(Product, item.product_id)
+            source = session.get(Currency, product.currency_id) if product else None
+            if not source or not all(Decimal(str(c.exchange_rate)).is_finite() and c.exchange_rate > 0
+                                     for c in (source, currency)):
+                raise HTTPException(400, "Invalid product currency or exchange rate.")
+            amount = (item.cost_price * item.qty * Decimal(str(currency.exchange_rate))
+                      / Decimal(str(source.exchange_rate))).quantize(precision, rounding=ROUND_HALF_UP)
+            if amount != item.subtotal:
+                raise HTTPException(409, "Exchange rates changed. Reopen the purchase form.")
+            subtotal += amount
+        if subtotal != purchase.subtotal:
+            raise HTTPException(400, "Purchase subtotal does not match converted items.")
+    purchase_data = purchase.model_dump(exclude={"items", "expected_currency_id"})
+    purchase_data.update(
+        currency_id=currency.id,
+        currency_code=currency.code,
+        currency_symbol=currency.symbol,
+    )
 
     if not purchase_data.get("invoice_no"):
         purchase_data["invoice_no"] = generate_invoice_no(session)

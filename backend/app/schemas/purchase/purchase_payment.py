@@ -46,12 +46,14 @@ class PurchasePaymentUpdate(SQLModel):
         return value
 
 class PurchasePaymentRead(SQLModel):
+    id: Optional[int] = None
     payment_no: str
     purchase: PurchaseRead
     supplier: SupplierSimple
     payment_type: PaymentTypeSimple
     currency: CurrencySimple
     amount: float
+    purchase_currency_amount: Optional[float] = None
     payment_date: datetime
     status: str
     note: Optional[str] = None
