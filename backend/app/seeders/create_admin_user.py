@@ -58,6 +58,16 @@ def create_default_user(
     ).first()
 
     if not user:
+        # Users seeded before emails were real have a placeholder email.
+        user = session.exec(
+            select(User).where(User.name == username)
+        ).first()
+        if user and "@" not in (user.email or ""):
+            user.email = email
+            session.add(user)
+            session.commit()
+
+    if not user:
         user = User(
             name=username,
             email=email,
@@ -89,8 +99,8 @@ def create_admin_user(system_configuration_id: Optional[int] = None):
             role_name="Admin",
             role_description="System Administrator",
             username="admin",
-            email="admin",
-            password="123456",
+            email="admin@titimart.com",
+            password="12345678",
             system_configuration_id=system_configuration_id,
         )
 
@@ -109,8 +119,8 @@ def create_admin_user(system_configuration_id: Optional[int] = None):
             role_name="Cashier",
             role_description="Cashier",
             username="cashier",
-            email="cashier",
-            password="123456",
+            email="cashier@titimart.com",
+            password="12345678",
             system_configuration_id=system_configuration_id,
         )
 
@@ -120,8 +130,8 @@ def create_admin_user(system_configuration_id: Optional[int] = None):
             role_name="Stock Manager",
             role_description="Warehouse Stock Manager",
             username="stockmanager",
-            email="stockmanager",
-            password="123456",
+            email="stockmanager@titimart.com",
+            password="12345678",
             system_configuration_id=system_configuration_id,
         )
 

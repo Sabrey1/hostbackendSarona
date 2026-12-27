@@ -3,11 +3,13 @@
 from sqlmodel import Session, select
 
 from app.models.warehouse import Warehouse
+from app.models.customer import Customer
 from database import engine
 from app.models.payment_type import PaymentType
 from app.models.unit import Unit
 from app.models.system_configuration import SystemConfiguration
 from app.models.currency import Currency
+from app.crud.customer.customer import ensure_walk_in_customer
 
 
 DEFAULT_DATA = {
@@ -21,6 +23,9 @@ DEFAULT_DATA = {
     ],
     Warehouse:[
         { "name": "ទីទីម៉ាត ផ្លូវ 60","reference_no": "WH001", "location": "30 street siem reap", "note":"this is warehost 30 street"}
+    ],
+    Customer:[
+        { "name": "General","phone": "012 345 678"}
     ],
     Currency:[
         {"name": name, "code":code, "symbol": symbol, "exchange_rate": exchange_rate, "status": True}
@@ -53,6 +58,7 @@ def create_default_data():
                     session.add(model(**row))
                     existing_names.add(row[key_field])
 
+        ensure_walk_in_customer(session)
         session.commit()
 
 
